@@ -1,8 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform } from 'react-native';
 
-import { Button, ChipPicker, Field, Input, Notice, Screen, type IconName } from '@/components/ui';
+import { Button, ChipPicker, Field, FormScreen, Input, Notice, type IconName } from '@/components/ui';
 import { db } from '@/lib/db';
 import { confirm } from '@/lib/confirm';
 import { centsToInput, currentMonth, monthLabel, parseAmountToCents } from '@/lib/format';
@@ -47,9 +46,9 @@ export default function BudgetForm() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <>
       <Stack.Screen options={{ title: `${editingId ? 'Edit' : 'New'} budget · ${monthLabel(month)}` }} />
-      <Screen
+      <FormScreen
         footer={
           <>
             <Button title="Save budget" onPress={save} loading={saving} />
@@ -70,7 +69,7 @@ export default function BudgetForm() {
         <Field label="Monthly limit in euros">
           <Input value={limit} onChangeText={setLimit} placeholder="0,00" keyboardType="decimal-pad" autoFocus />
         </Field>
-      </Screen>
-    </KeyboardAvoidingView>
+      </FormScreen>
+    </>
   );
 }

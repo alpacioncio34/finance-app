@@ -1,8 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform } from 'react-native';
 
-import { Button, ChipPicker, Field, Input, Loader, Notice, Screen } from '@/components/ui';
+import { Button, ChipPicker, Field, FormScreen, Input, Loader, Notice } from '@/components/ui';
 import { db } from '@/lib/db';
 import { confirm } from '@/lib/confirm';
 import { ACCOUNT_TYPES } from '@/lib/constants';
@@ -66,9 +65,9 @@ export default function AccountForm() {
   const loadingExisting = !!editingId && !account && !error;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <>
       <Stack.Screen options={{ title: editingId ? 'Edit account' : 'New account' }} />
-      <Screen
+      <FormScreen
         footer={
           !loadingExisting && (
             <>
@@ -100,7 +99,7 @@ export default function AccountForm() {
             </Field>
           </>
         )}
-      </Screen>
-    </KeyboardAvoidingView>
+      </FormScreen>
+    </>
   );
 }

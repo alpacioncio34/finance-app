@@ -23,12 +23,12 @@ For installing on Android, iPhone or a desktop browser, and for a first-run guid
 
 ```bash
 cd mobile
-npx eas login
-npx eas build -p android --profile preview
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile preview
 ```
 
 EAS builds the app in the cloud and gives you a download link for an `.apk` you can install directly.
-The `preview` profile is set in `mobile/eas.json`.
+The `preview` profile is set in `mobile/eas.json`. For the full steps, updates and other ways to publish, see **[DEPLOY.md](DEPLOY.md)**.
 
 ## What's in the app
 
@@ -42,7 +42,7 @@ The `preview` profile is set in `mobile/eas.json`.
 
 ## Things to know
 
-- **Your data stays on the device.** Uninstalling the app deletes it. On the web, clearing the site's data deletes it.
+- **Your data stays on the device.** Uninstalling the app deletes it, and Android's Google Drive backup is turned off for it. On the web, clearing the site's data deletes it.
   There is no backup or sync yet.
 - **Money is stored as whole cents**, never as decimals, so totals never drift.
 - **Balances are calculated**, not stored: starting balance + income − spending.

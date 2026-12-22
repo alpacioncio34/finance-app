@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Children, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,16 +22,14 @@ import { monthLabel, shiftMonth } from '@/lib/format';
 import { elevation, font, radius, space, useTheme } from '@/lib/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
-export type Tone = 'neutral' | 'accent' | 'bank' | 'warn' | 'danger';
+export type Tone = 'neutral' | 'accent' | 'warn' | 'danger';
 
-/** Background + foreground for a tone, used by badges, notices and icon tiles. */
+/** Background + foreground for a tone, used by notices and icon tiles. */
 export function useTone(tone: Tone): { bg: string; fg: string } {
   const t = useTheme();
   switch (tone) {
     case 'accent':
       return { bg: t.accentSoft, fg: t.accent };
-    case 'bank':
-      return { bg: t.bankSoft, fg: t.bank };
     case 'warn':
       return { bg: t.warnSoft, fg: t.warn };
     case 'danger':
@@ -92,6 +92,16 @@ export function Screen({
         </View>
       )}
     </View>
+  );
+}
+
+/** A Screen for modal forms: keeps the fields and the footer above the keyboard on iOS and Android. */
+export function FormScreen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+  const headerHeight = useHeaderHeight();
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={headerHeight}>
+      <Screen footer={footer}>{children}</Screen>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -247,18 +257,7 @@ export function IconTile({ icon, color, size = 44, label, background }: { icon?:
   );
 }
 
-/** Small pill that names a state, e.g. "Bank" or "Read-only". */
-export function Badge({ label, tone = 'neutral', icon }: { label: string; tone?: Tone; icon?: IconName }) {
-  const c = useTone(tone);
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.bg, borderRadius: radius.chip, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' }}>
-      {icon && <Ionicons name={icon} size={12} color={c.fg} />}
-      <RNText style={{ color: c.fg, fontFamily: font.semi, fontSize: 12 }}>{label}</RNText>
-    </View>
-  );
-}
-
-/** Inline message box. Use tone 'danger' for errors, 'bank' for bank-related information. */
+/** Inline message box. Use tone 'danger' for errors. */
 export function Notice({ tone = 'neutral', icon, title, children, action }: { tone?: Tone; icon?: IconName; title?: string; children?: ReactNode; action?: ReactNode }) {
   const c = useTone(tone);
   return (
@@ -315,7 +314,7 @@ export function Button({
 }: {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'bank';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   size?: 'regular' | 'small';
   icon?: IconName;
   disabled?: boolean;
@@ -324,7 +323,6 @@ export function Button({
   const t = useTheme();
   const colors = {
     primary: { bg: t.accent, fg: t.onAccent },
-    bank: { bg: t.bank, fg: t.card },
     secondary: { bg: t.accentSoft, fg: t.accent },
     ghost: { bg: 'transparent', fg: t.accent },
     danger: { bg: t.expenseSoft, fg: t.expense },

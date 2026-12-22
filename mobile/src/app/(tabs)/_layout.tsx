@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { IconName } from '@/components/ui';
 import { font, useTheme } from '@/lib/theme';
@@ -13,13 +14,14 @@ const tabs: { name: string; title: string; icon: IconName }[] = [
 
 export default function TabsLayout() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: t.accent,
         tabBarInactiveTintColor: t.muted,
-        tabBarStyle: { backgroundColor: t.card, borderTopColor: t.border, height: 68, paddingTop: 6 },
+        tabBarStyle: { backgroundColor: t.card, borderTopColor: t.border, height: 68 + insets.bottom, paddingTop: 6 },
         tabBarLabelStyle: { fontFamily: font.medium, fontSize: 11 },
       }}>
       {tabs.map((tab) => (

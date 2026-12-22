@@ -66,18 +66,6 @@ export function isValidISODate(s: string): boolean {
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
 
-/** "just now", "5 min ago", "3 h ago", "2 days ago", then the date. For "last synced" labels. */
-export function timeAgo(iso: string, now = Date.now()): string {
-  const minutes = Math.floor((now - new Date(iso).getTime()) / 60000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`;
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-}
-
 /** 'YYYY-MM' -> first day and the day after the last one, both as 'YYYY-MM-DD' (end is exclusive). */
 export function monthRange(month: string): { start: string; end: string } {
   const [y, m] = month.split('-').map(Number);

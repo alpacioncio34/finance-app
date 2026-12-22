@@ -5,8 +5,10 @@
  * How it works:
  * - `initDb()` loads the saved data once at startup into memory. Reads are then synchronous work
  *   on that copy, and every method still returns a Promise so screens don't change shape.
- * - Every write changes the in-memory copy, then saves the whole copy. Saves run one after another,
- *   so a slow save can't overwrite a newer one.
+ * - Every write goes through `update()`: it builds a new copy, saves it, and only then makes it the current one.
+ *   If the save fails the app keeps the last saved data, so the screen never shows something that isn't stored.
+ *   Writes run one after another, so a slow save can't overwrite a newer one.
+ * - Stored rows are never changed in place. React skips re-rendering a row whose object is the same as before.
  * - The validation rules and cascades of the old backend (e.g. deleting an account deletes its transactions) are enforced here.
  *   Errors are thrown as Error with a message meant for the user.
  */
@@ -60,7 +62,7 @@ interface Store {
 type AccountInput = Pick<Account, 'name' | 'type' | 'currency' | 'initial_balance_cents'>;
 
 let store: Store | null = null;
-let saving: Promise<void> = Promise.resolve();
+let lastWrite: Promise<unknown> = Promise.resolve();
 
 function freshStore(): Store {
   return {
@@ -76,11 +78,31 @@ function current(): Store {
   return store;
 }
 
-/** Save the whole store. Chained so saves happen in order. */
-function persist(): Promise<void> {
-  const snapshot = JSON.stringify(current());
-  saving = saving.then(() => AsyncStorage.setItem(STORAGE_KEY, snapshot));
-  return saving;
+/**
+ * The only way to change data. `change` returns the parts of the store that are different (as new arrays)
+ * and the value to hand back. Throwing inside it cancels the write.
+ */
+function update<T>(change: (s: Store) => { patch: Partial<Store>; result: T }): Promise<T> {
+  const write = lastWrite.then(async () => {
+    const before = current();
+    const { patch, result } = change(before);
+    const next = { ...before, ...patch };
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    store = next;
+    return result;
+  });
+  // A failed write is reported to its caller, and must not block the ones after it
+  lastWrite = write.catch(() => undefined);
+  return write;
+}
+
+function replaceById<T extends { id: number }>(rows: T[], row: T): T[] {
+  return rows.map((r) => (r.id === row.id ? row : r));
+}
+
+function isStore(value: unknown): value is Store {
+  const v = value as Store | null;
+  return !!v && [v.accounts, v.categories, v.transactions, v.budgets].every(Array.isArray);
 }
 
 function nextId(rows: { id: number }[]): number {
@@ -91,9 +113,16 @@ function nextId(rows: { id: number }[]): number {
 export async function initDb(): Promise<void> {
   if (store) return;
   const raw = await AsyncStorage.getItem(STORAGE_KEY);
+  if (raw === null) {
+    const fresh = freshStore();
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+    store = fresh;
+    return;
+  }
   // If the saved text can't be read, this throws instead of silently replacing the user's data.
-  store = raw ? (JSON.parse(raw) as Store) : freshStore();
-  if (!raw) await persist();
+  const saved: unknown = JSON.parse(raw);
+  if (!isStore(saved)) throw new Error('The saved data is not in the expected format.');
+  store = saved;
 }
 
 // ---------- Validation (same rules as the old backend routers) ----------
@@ -153,30 +182,31 @@ export const db = {
     return withBalance(s, [acc])[0];
   },
 
-  async createAccount(input: AccountInput): Promise<AccountView> {
-    const s = current();
-    const acc: Account = { id: nextId(s.accounts), ...cleanAccount(input) };
-    s.accounts.push(acc);
-    await persist();
-    return withBalance(s, [acc])[0];
+  createAccount(input: AccountInput): Promise<AccountView> {
+    return update((s) => {
+      const acc: Account = { id: nextId(s.accounts), ...cleanAccount(input) };
+      return { patch: { accounts: [...s.accounts, acc] }, result: withBalance(s, [acc])[0] };
+    });
   },
 
-  async updateAccount(id: number, patch: Partial<AccountInput>): Promise<AccountView> {
-    const s = current();
-    const acc = s.accounts.find((a) => a.id === id);
-    if (!acc) throw new Error('Account not found');
-    const next = cleanAccount({ ...acc, ...patch });
-    Object.assign(acc, next);
-    await persist();
-    return withBalance(s, [acc])[0];
+  updateAccount(id: number, patch: Partial<AccountInput>): Promise<AccountView> {
+    return update((s) => {
+      const old = s.accounts.find((a) => a.id === id);
+      if (!old) throw new Error('Account not found');
+      const acc: Account = { id, ...cleanAccount({ ...old, ...patch }) };
+      return { patch: { accounts: replaceById(s.accounts, acc) }, result: withBalance(s, [acc])[0] };
+    });
   },
 
   /** Deletes the account and all of its transactions. */
-  async deleteAccount(id: number): Promise<void> {
-    const s = current();
-    s.accounts = s.accounts.filter((a) => a.id !== id);
-    s.transactions = s.transactions.filter((t) => t.account_id !== id);
-    await persist();
+  deleteAccount(id: number): Promise<void> {
+    return update((s) => ({
+      patch: {
+        accounts: s.accounts.filter((a) => a.id !== id),
+        transactions: s.transactions.filter((t) => t.account_id !== id),
+      },
+      result: undefined,
+    }));
   },
 
   // ----- Categories -----
@@ -206,31 +236,29 @@ export const db = {
     return tx;
   },
 
-  async createTransaction(input: TransactionInput): Promise<Transaction> {
-    const s = current();
-    checkTransaction(s, input);
-    const tx: Transaction = { id: nextId(s.transactions), ...input, description: input.description.trim() };
-    s.transactions.push(tx);
-    await persist();
-    return tx;
+  createTransaction(input: TransactionInput): Promise<Transaction> {
+    return update((s) => {
+      checkTransaction(s, input);
+      const tx: Transaction = { id: nextId(s.transactions), ...input, description: input.description.trim() };
+      return { patch: { transactions: [...s.transactions, tx] }, result: tx };
+    });
   },
 
-  async updateTransaction(id: number, patch: Partial<TransactionInput>): Promise<Transaction> {
-    const s = current();
-    const tx = s.transactions.find((t) => t.id === id);
-    if (!tx) throw new Error('Transaction not found');
-    const next = { ...tx, ...patch, description: (patch.description ?? tx.description).trim() };
-    checkTransaction(s, next);
-    Object.assign(tx, next);
-    await persist();
-    return tx;
+  updateTransaction(id: number, patch: Partial<TransactionInput>): Promise<Transaction> {
+    return update((s) => {
+      const old = s.transactions.find((t) => t.id === id);
+      if (!old) throw new Error('Transaction not found');
+      const tx: Transaction = { ...old, ...patch, description: (patch.description ?? old.description).trim() };
+      checkTransaction(s, tx);
+      return { patch: { transactions: replaceById(s.transactions, tx) }, result: tx };
+    });
   },
 
-  async deleteTransaction(id: number): Promise<void> {
-    const s = current();
-    if (!s.transactions.some((t) => t.id === id)) throw new Error('Transaction not found');
-    s.transactions = s.transactions.filter((t) => t.id !== id);
-    await persist();
+  deleteTransaction(id: number): Promise<void> {
+    return update((s) => {
+      if (!s.transactions.some((t) => t.id === id)) throw new Error('Transaction not found');
+      return { patch: { transactions: s.transactions.filter((t) => t.id !== id) }, result: undefined };
+    });
   },
 
   // ----- Budgets -----
@@ -244,39 +272,40 @@ export const db = {
   },
 
   /** Creates the budget, or changes the limit if the category already has one that month. */
-  async setBudget(input: { category_id: number; month: string; limit_cents: number }): Promise<BudgetView> {
-    const s = current();
-    if (!MONTH.test(input.month)) throw new Error('Month must look like 2026-10.');
-    if (!Number.isInteger(input.limit_cents) || input.limit_cents <= 0) throw new Error('Limit must be greater than 0.');
-    const cat = s.categories.find((c) => c.id === input.category_id);
-    if (!cat) throw new Error('Category does not exist');
-    if (cat.kind !== 'expense') throw new Error('Budgets can only be set on expense categories');
-    let b = s.budgets.find((x) => x.category_id === input.category_id && x.month === input.month);
-    if (b) b.limit_cents = input.limit_cents;
-    else {
-      b = { id: nextId(s.budgets), ...input };
-      s.budgets.push(b);
-    }
-    await persist();
-    return budgetView(s, b, spendingByCategory(s.transactions, input.month));
+  setBudget(input: { category_id: number; month: string; limit_cents: number }): Promise<BudgetView> {
+    return update((s) => {
+      if (!MONTH.test(input.month)) throw new Error('Month must look like 2026-10.');
+      if (!Number.isInteger(input.limit_cents) || input.limit_cents <= 0) throw new Error('Limit must be greater than 0.');
+      const cat = s.categories.find((c) => c.id === input.category_id);
+      if (!cat) throw new Error('Category does not exist');
+      if (cat.kind !== 'expense') throw new Error('Budgets can only be set on expense categories');
+      const old = s.budgets.find((b) => b.category_id === input.category_id && b.month === input.month);
+      const budget: Budget = old ? { ...old, limit_cents: input.limit_cents } : { id: nextId(s.budgets), ...input };
+      return {
+        patch: { budgets: old ? replaceById(s.budgets, budget) : [...s.budgets, budget] },
+        result: budgetView(s, budget, spendingByCategory(s.transactions, input.month)),
+      };
+    });
   },
 
   /** Copies budgets from one month to another. Categories already budgeted in the target month are skipped. */
   async copyBudgets(fromMonth: string, toMonth: string): Promise<BudgetView[]> {
-    const s = current();
-    const already = new Set(s.budgets.filter((b) => b.month === toMonth).map((b) => b.category_id));
-    for (const b of s.budgets.filter((x) => x.month === fromMonth)) {
-      if (!already.has(b.category_id)) s.budgets.push({ id: nextId(s.budgets), category_id: b.category_id, month: toMonth, limit_cents: b.limit_cents });
-    }
-    await persist();
+    await update((s) => {
+      const already = new Set(s.budgets.filter((b) => b.month === toMonth).map((b) => b.category_id));
+      const firstId = nextId(s.budgets);
+      const copies = s.budgets
+        .filter((b) => b.month === fromMonth && !already.has(b.category_id))
+        .map((b, i) => ({ ...b, id: firstId + i, month: toMonth }));
+      return { patch: { budgets: [...s.budgets, ...copies] }, result: undefined };
+    });
     return db.budgets(toMonth);
   },
 
-  async deleteBudget(id: number): Promise<void> {
-    const s = current();
-    if (!s.budgets.some((b) => b.id === id)) throw new Error('Budget not found');
-    s.budgets = s.budgets.filter((b) => b.id !== id);
-    await persist();
+  deleteBudget(id: number): Promise<void> {
+    return update((s) => {
+      if (!s.budgets.some((b) => b.id === id)) throw new Error('Budget not found');
+      return { patch: { budgets: s.budgets.filter((b) => b.id !== id) }, result: undefined };
+    });
   },
 
   // ----- Overview -----
@@ -323,8 +352,7 @@ export const db = {
   },
 
   /** Deletes everything and restores the default categories. */
-  async eraseAll(): Promise<void> {
-    store = freshStore();
-    await persist();
+  eraseAll(): Promise<void> {
+    return update(() => ({ patch: freshStore(), result: undefined }));
   },
 };

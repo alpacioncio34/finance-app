@@ -1,8 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Button, ChipPicker, Field, Input, Loader, Notice, Screen, Segmented, type IconName } from '@/components/ui';
+import { Button, ChipPicker, Field, FormScreen, Input, Loader, Notice, Segmented, type IconName } from '@/components/ui';
 import { db } from '@/lib/db';
 import { confirm } from '@/lib/confirm';
 import { centsToInput, isValidISODate, parseAmountToCents, todayISO } from '@/lib/format';
@@ -97,9 +97,9 @@ export default function TransactionForm() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <>
       <Stack.Screen options={{ title: editingId ? 'Edit transaction' : 'New transaction' }} />
-      <Screen
+      <FormScreen
         footer={
           !loadingExisting &&
           !noAccounts && (
@@ -171,7 +171,7 @@ export default function TransactionForm() {
             </Field>
           </>
         )}
-      </Screen>
-    </KeyboardAvoidingView>
+      </FormScreen>
+    </>
   );
 }

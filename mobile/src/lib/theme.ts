@@ -2,9 +2,7 @@ import { useColorScheme } from 'react-native';
 
 /**
  * Colour roles. Screens never hard-code colours: they read these through useTheme().
- *
- * Two colours carry meaning beyond decoration:
- * - `accent` (pine) is the app's own colour: actions, and anything you entered by hand.
+ * `accent` (pine) is the app's own colour, used for actions.
  */
 const palette = {
   light: {
@@ -29,8 +27,6 @@ const palette = {
     panelTrack: '#2C4239',
     panelAccent: '#8FE3B8',
     panelWarn: '#FFB3BF',
-    bank: '#2747B8',
-    bankSoft: '#E1E7FA',
     shadow: '#14201B',
   },
   dark: {
@@ -54,8 +50,6 @@ const palette = {
     panelTrack: '#33483F',
     panelAccent: '#8FE3B8',
     panelWarn: '#FFB3BF',
-    bank: '#9DB2FF',
-    bankSoft: '#1D2647',
     shadow: '#000000',
   },
 };

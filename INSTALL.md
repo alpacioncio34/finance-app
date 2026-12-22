@@ -13,10 +13,10 @@ Finance keeps all your data on the device it runs on. Each installation is separ
 
 ## Before you start (all platforms)
 
-You need the project folder and [Node.js](https://nodejs.org) 20 or newer.
+You need the project folder and [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
-node --version      # should print v20 or higher
+node --version      # should print v22 or higher
 cd finance-app/mobile
 npm install         # run once, and again after the project is updated
 ```
@@ -27,20 +27,7 @@ Only `mobile/` is needed. The `backend/` folder is not used by the app.
 
 ## Android: install an APK
 
-The APK is built in the cloud by Expo (EAS). You need a free Expo account.
-
-1. Create an account at https://expo.dev and ask the project owner to give you access to the `alpacioncios-team` organisation, or create your own project.
-2. Build the APK:
-   ```bash
-   cd mobile
-   npx eas login
-   npx eas build -p android --profile preview
-   ```
-   The first build asks for an Android package name, for example `com.yourname.finance`. Answer yes to let EAS save it.
-3. When the build finishes, the terminal shows a download link. Open it on the phone (or download on the computer and copy the file over).
-4. Allow installs from your browser or file manager when Android asks, then open the `.apk` and tap **Install**.
-
-To update later, run the build command again and install the new file over the old one. Your data is kept because the package name stays the same.
+Follow **[DEPLOY.md](DEPLOY.md)** to build the APK, install it and update it later.
 
 **Quick test without building:** install **Expo Go** from the Play Store, run `npx expo start` in `mobile/`, and scan the QR code. The phone and computer must be on the same Wi-Fi.
 
@@ -54,10 +41,10 @@ Apple does not allow installing unsigned apps, so there are two options:
 - **A permanent install (needs an Apple Developer account, about 99 USD a year):**
   ```bash
   cd mobile
-  npx eas login
-  npx eas build -p ios --profile preview
+  npx eas-cli@latest login
+  npx eas-cli@latest build -p ios --profile preview
   ```
-  EAS asks for your Apple credentials and an iOS bundle identifier, for example `com.yourname.finance`. When the build finishes, upload it with `npx eas submit -p ios` and install it through **TestFlight** on your iPhone.
+  EAS asks for your Apple credentials and an iOS bundle identifier, for example `com.yourname.finance`. When the build finishes, upload it with `npx eas-cli@latest submit -p ios` and install it through **TestFlight** on your iPhone.
 
 ---
 
@@ -105,7 +92,7 @@ Your data is stored in the browser for that address. Use the same browser and ad
 - **Activity:** every transaction in a month, grouped by day. Use the filters to show only spending or income, or one account. Tap a transaction to edit or delete it.
 - **Budgets:** how much of each limit you have used. Amber means over 85 %, red means over the limit.
 - **Accounts:** your net worth and each account's balance. Tap an account to rename it, change its type or starting balance, or delete it. Deleting an account deletes its transactions too.
-- **Settings** (the person icon on Overview): shows how much is stored and lets you erase everything.
+- **Settings** (the gear icon on Overview): shows how much is stored and lets you erase everything.
 
 ### Back up your data
 There is no built-in backup yet. Your data lives only on that device or in that browser. If you change phones or browsers, you start again from an empty app. Until a backup feature exists, keep notes of important figures, or ask for one to be added.
@@ -116,7 +103,7 @@ There is no built-in backup yet. Your data lives only on that device or in that 
 
 | Problem | What to do |
 |---|---|
-| `node: command not found` or version below 20 | Install Node.js 20 or newer from nodejs.org, then open a new terminal |
+| `node: command not found` or version below 22 | Install Node.js 22 or newer from nodejs.org, then open a new terminal |
 | `npm install` fails | Check your internet connection and run it again |
 | Expo Go shows "Something went wrong" | Make sure the phone and computer are on the same Wi-Fi, then press **r** in the terminal to reload |
 | The APK won't install on Android | Allow "Install unknown apps" for the app you opened the file with |

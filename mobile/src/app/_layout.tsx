@@ -18,7 +18,7 @@ export default function RootLayout() {
   const scheme = useColorScheme();
   const t = useTheme();
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     BricolageGrotesque_600SemiBold,
     BricolageGrotesque_700Bold,
     BricolageGrotesque_800ExtraBold,
@@ -35,12 +35,14 @@ export default function RootLayout() {
       .catch((e) => setLoadError(e instanceof Error ? e.message : String(e)));
   }, []);
 
-  if (!fontsLoaded) return null;
+  // If the fonts can't be loaded, carry on with the system font rather than a blank screen
+  if (!fontsLoaded && !fontError) return null;
 
   if (loadError) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, backgroundColor: t.bg }}>
         <Text variant="heading">Couldn&apos;t open your saved data.</Text>
+        <Text variant="caption">Nothing was deleted. Close the app and open it again.</Text>
         <Text variant="caption">{loadError}</Text>
       </View>
     );
