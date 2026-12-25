@@ -1,82 +1,55 @@
 # Installing and using Finance
 
-Finance keeps all your data on the device it runs on. Each installation is separate: **data does not sync between your phone, your laptop and the web**. Pick the way you want to run it below.
+Finance keeps all your data on the device it runs on. **Data does not sync** between your phone, your computer and the web.
+To move it, save a backup on one device and restore it on the other (see [Back up your data](#back-up-your-data)).
 
-| Where | How | Effort |
-|---|---|---|
-| Android phone | Install an `.apk` file | Medium (one cloud build) |
-| Android or iPhone, quick test | Expo Go app | Low |
-| iPhone, permanent install | Build for iOS with EAS, then TestFlight | High (Apple developer account needed) |
-| Windows, macOS or Linux | Open the web version in a browser | Low |
+| Where | How |
+|---|---|
+| Android | Install the `.apk` file |
+| iPhone and iPad | Add the web app to the Home Screen |
+| Ubuntu and Debian | Install the `.deb` file |
+| Windows, macOS, other Linux | Open the web app in a browser |
 
----
+[DEPLOY.md](DEPLOY.md) explains how to build each of them.
 
-## Before you start (all platforms)
+## Android
 
-You need the project folder and [Node.js](https://nodejs.org) 22 or newer.
-
-```bash
-node --version      # should print v22 or higher
-cd finance-app/mobile
-npm install         # run once, and again after the project is updated
-```
-
-Only `mobile/` is needed. The `backend/` folder is not used by the app.
-
----
-
-## Android: install an APK
-
-Follow **[DEPLOY.md](DEPLOY.md)** to build the APK, install it and update it later.
-
-**Quick test without building:** install **Expo Go** from the Play Store, run `npx expo start` in `mobile/`, and scan the QR code. The phone and computer must be on the same Wi-Fi.
-
----
+1. Open the APK link on the phone (from https://expo.dev, project `finance-app`, Builds) and download the file.
+2. Open it. Android asks you to allow installs from your browser or file manager: allow it, then tap **Install**.
 
 ## iPhone and iPad
 
-Apple does not allow installing unsigned apps, so there are two options:
+1. Open **https://finance-pine.expo.app** in **Safari**.
+2. Tap **Share**, then **Add to Home Screen**.
+3. Open **Finance** from the Home Screen, and only then add your data.
 
-- **Expo Go (free, for testing):** install Expo Go from the App Store, run `npx expo start` in `mobile/`, scan the QR code with the Camera app. Works while the computer's dev server runs.
-- **A permanent install (needs an Apple Developer account, about 99 USD a year):**
-  ```bash
-  cd mobile
-  npx eas-cli@latest login
-  npx eas-cli@latest build -p ios --profile preview
-  ```
-  EAS asks for your Apple credentials and an iOS bundle identifier, for example `com.yourname.finance`. When the build finishes, upload it with `npx eas-cli@latest submit -p ios` and install it through **TestFlight** on your iPhone.
+Order matters: the installed app keeps its own data, separate from Safari's, and Safari can delete the data of websites you haven't
+opened for a week. Once installed, it works without a connection.
 
----
+A native iPhone app would need a paid Apple Developer account (about 99 USD a year).
 
-## Windows, macOS and Linux
-
-The desktop version is the web version, run in a browser. No installer is needed.
-
-**Option A: run the development server (you are developing or testing):**
+## Ubuntu and Debian
 
 ```bash
-cd mobile
-npx expo start --web
+sudo apt install ./finance-1.1.0-amd64.deb
 ```
 
-A browser tab opens at `http://localhost:8081`. Keep the terminal open while you use the app.
+Then open **Finance** from the applications menu. To remove it: `sudo apt remove finance-app`. Your data stays in `~/.config/finance-app`.
 
-**Option B: build a static copy you can open any time:**
+## Windows, macOS and other computers
+
+Open **https://finance-pine.expo.app**. In Chrome and Edge, the install icon in the address bar gives it its own window. Your data belongs to that
+browser: clearing its site data deletes it.
+
+## Running it from the source code
+
+You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
-cd mobile
-npx expo export --platform web
+cd finance-app/mobile
+npm install
+npx expo start        # press w for the web, or scan the QR code with Expo Go
 ```
-
-This writes the app to `mobile/dist/`. Serve that folder with any static file server, for example:
-
-```bash
-npx serve dist            # then open the address it prints
-```
-
-Or copy the `dist` folder to any web host. Opening `dist/index.html` directly from disk may not work, because the app loads its files by path. Use a server.
-
-Your data is stored in the browser for that address. Use the same browser and address to keep it. Clearing the browser's site data deletes it.
 
 ---
 
@@ -84,18 +57,25 @@ Your data is stored in the browser for that address. Use the same browser and ad
 
 ### First run
 1. Open **Accounts** and tap **Add**. Create one account per place you keep money: current account, savings, wallet, credit card. Enter today's balance (a negative number for debt).
-2. Open **Overview** and tap **+** to add your first transaction. Choose *Spent* or *Income*, the amount in euros (for example `12,50`), the category, the account and the date.
-3. Use **Budgets** to set a monthly limit per category. Use **Copy from last month** to repeat last month's limits.
+2. Open **Overview** and tap **+** to add your first transaction. Choose *Spent*, *Income* or *Transfer*, the amount in euros (for example `12,50`), the category, the account and the date.
+3. For rent, a salary or a subscription, choose how often under **Repeat**. The app adds the next ones when their date arrives.
+4. Use **Budgets** to set a monthly limit per category. Use **Copy from last month** to repeat last month's limits.
 
 ### Daily use
 - **Overview:** this month's balance, income, spending by category and a six-month trend.
-- **Activity:** every transaction in a month, grouped by day. Use the filters to show only spending or income, or one account. Tap a transaction to edit or delete it.
+- **Activity:** every transaction in a month, grouped by day. Use the filters to show one kind or one account, or search all months by description, category, account or amount. Tap a transaction to edit or delete it.
 - **Budgets:** how much of each limit you have used. Amber means over 85 %, red means over the limit.
-- **Accounts:** your net worth and each account's balance. Tap an account to rename it, change its type or starting balance, or delete it. Deleting an account deletes its transactions too.
-- **Settings** (the gear icon on Overview): shows how much is stored and lets you erase everything.
+- **Accounts:** your net worth and each account's balance. Tap an account to rename it, change its type or starting balance, or delete it. Deleting an account deletes its transactions too; your other accounts keep their balances. **Move money between accounts** records a transfer, which doesn't count as income or spending.
+- **Settings** (the gear icon on Overview): categories, repeating transactions, backups, spreadsheet export, light or dark, and erasing everything.
 
 ### Back up your data
-There is no built-in backup yet. Your data lives only on that device or in that browser. If you change phones or browsers, you start again from an empty app. Until a backup feature exists, keep notes of important figures, or ask for one to be added.
+Your data lives only on that device or in that browser, so save a copy now and then:
+
+1. **Settings > Save a backup** makes a `.json` file. Keep it somewhere else, such as a cloud drive. Anyone who has the file can read it.
+2. To restore it, or to move to another device, open **Settings > Restore a backup** there and pick the file.
+   It **replaces** everything on that device; it doesn't merge.
+
+**Export transactions to a spreadsheet** makes a `.csv` file for Excel or LibreOffice. It can't be restored.
 
 ---
 

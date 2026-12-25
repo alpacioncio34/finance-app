@@ -1,39 +1,31 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { subscribe } from '@/lib/db';
+
 /**
- * Tiny data-fetching hook: loads on mount, whenever `deps` change,
- * and every time the screen regains focus (so data is fresh after a modal closes).
- * Swap for TanStack Query once the app grows.
+ * Reads from the database: on mount, whenever `deps` change, and after every change to the data,
+ * whether it was made by a form, a repeating transaction or another browser tab.
  */
 export function useQuery<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | undefined>();
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const fnRef = useRef(fn);
   useEffect(() => {
     fnRef.current = fn;
   });
 
   const refetch = useCallback(async () => {
-    setLoading(true);
     try {
       setData(await fnRef.current());
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
     }
   }, []);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => void refetch(), deps);
-  useFocusEffect(
-    useCallback(() => {
-      void refetch();
-    }, [refetch]),
-  );
+  useEffect(() => subscribe(() => void refetch()), [refetch]);
 
-  return { data, error, loading, refetch };
+  return { data, error, loading: data === undefined && !error, refetch };
 }

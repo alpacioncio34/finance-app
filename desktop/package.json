@@ -1,0 +1,51 @@
+{
+  "name": "finance-app",
+  "productName": "Finance",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Accounts, transactions and budgets, stored only on your device.",
+  "author": "alpacioncio",
+  "homepage": "https://github.com/alpacioncio34/finance-app",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "npm --prefix ../mobile run build:web && electron-builder --linux deb"
+  },
+  "build": {
+    "appId": "com.alpacioncio.finance",
+    "directories": {
+      "output": "out"
+    },
+    "files": [
+      "main.js"
+    ],
+    "extraResources": [
+      {
+        "from": "../mobile/dist",
+        "to": "web"
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "electronLanguages": [
+      "en-GB",
+      "en-US",
+      "es"
+    ],
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Office",
+      "maintainer": "alpacioncio <finance-app@localhost>",
+      "synopsis": "Personal finance manager",
+      "artifactName": "finance-${version}-${arch}.${ext}",
+      "syncDesktopName": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "desktopName": "finance-app.desktop"
+}

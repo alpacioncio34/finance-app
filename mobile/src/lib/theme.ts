@@ -1,4 +1,6 @@
-import { useColorScheme } from 'react-native';
+import { useColorScheme, useWindowDimensions } from 'react-native';
+
+import { usePrefs } from '@/lib/prefs';
 
 /**
  * Colour roles. Screens never hard-code colours: they read these through useTheme().
@@ -65,8 +67,21 @@ export const elevation = (color: string, strength = 1) => ({
   elevation: 3 * strength,
 });
 
+/** Light or dark: the choice made in Settings, or the device's own if there is none. */
+export function useScheme(): 'light' | 'dark' {
+  const device = useColorScheme();
+  const { theme } = usePrefs();
+  if (theme !== 'system') return theme;
+  return device === 'dark' ? 'dark' : 'light';
+}
+
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? palette.dark : palette.light;
+  return palette[useScheme()];
+}
+
+/** True on a desktop window or a large tablet, where there is room for a sidebar and two columns. */
+export function useWide(): boolean {
+  return useWindowDimensions().width >= 900;
 }
 
 /** One radius per role, so shapes carry meaning. */

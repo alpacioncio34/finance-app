@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { Button, ChipPicker, Field, FormScreen, Input, Loader, Notice } from '@/components/ui';
@@ -6,6 +6,7 @@ import { db } from '@/lib/db';
 import { confirm } from '@/lib/confirm';
 import { ACCOUNT_TYPES } from '@/lib/constants';
 import { centsToInput, parseAmountToCents } from '@/lib/format';
+import { goBack } from '@/lib/nav';
 import type { AccountType, AccountView } from '@/lib/types';
 
 /** New account, or (with an `id` param) edit an existing one. */
@@ -38,13 +39,13 @@ export default function AccountForm() {
     const cents = balance.trim() ? parseAmountToCents(balance) : 0;
     setNameError(name.trim() ? null : 'Give the account a name.');
     setBalanceError(cents === null ? 'Enter an amount like 1250,00.' : null);
-    if (!name.trim() || cents === null) return;
+    if (!name.trim() || cents === null || saving) return;
     setError(null);
     setSaving(true);
     try {
       if (!editingId) await db.createAccount({ name: name.trim(), type, currency: 'EUR', initial_balance_cents: cents });
       else await db.updateAccount(editingId, { name: name.trim(), type, initial_balance_cents: cents });
-      router.back();
+      goBack();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setSaving(false);
@@ -53,10 +54,10 @@ export default function AccountForm() {
 
   async function remove() {
     if (!editingId || !account) return;
-    if (!(await confirm(`Delete "${account.name}"?`, 'This also deletes all of its transactions.'))) return;
+    if (!(await confirm(`Delete "${account.name}"?`, 'This also deletes all of its transactions. Your other accounts keep their balances.'))) return;
     try {
       await db.deleteAccount(editingId);
-      router.back();
+      goBack();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -82,7 +83,7 @@ export default function AccountForm() {
         {!loadingExisting && (
           <>
             <Field label="Name" error={nameError}>
-              <Input value={name} onChangeText={setName} placeholder="e.g. Wallet, Current account, Savings jar" autoFocus={!editingId} maxLength={80} invalid={!!nameError} />
+              <Input value={name} onChangeText={setName} onSubmitEditing={save} accessibilityLabel="Name" placeholder="e.g. Wallet, Current account, Savings jar" autoFocus={!editingId} maxLength={80} invalid={!!nameError} />
             </Field>
             <Field label="Type">
               <ChipPicker value={type} onChange={setType} options={ACCOUNT_TYPES} />
@@ -95,7 +96,7 @@ export default function AccountForm() {
                   ? 'What the account held before its first transaction here. Changing it shifts the current balance by the same amount.'
                   : 'Transactions you add later move it up or down. Use a negative number for credit card debt.'
               }>
-              <Input value={balance} onChangeText={setBalance} placeholder="0,00" keyboardType="numbers-and-punctuation" invalid={!!balanceError} />
+              <Input value={balance} onChangeText={setBalance} onSubmitEditing={save} accessibilityLabel="Balance in euros" placeholder="0,00" keyboardType="numbers-and-punctuation" invalid={!!balanceError} />
             </Field>
           </>
         )}

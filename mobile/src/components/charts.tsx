@@ -1,18 +1,16 @@
-/**
- * Dependency-free charts built from plain Views. Good enough for an MVP;
- * swap for victory-native or react-native-gifted-charts later if you need more.
- */
+/** Dependency-free charts built from plain Views. */
 import { View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { formatMoney, monthLabel } from '@/lib/format';
 import { space, useTheme } from '@/lib/theme';
+import type { Dashboard } from '@/lib/types';
 
 export function CategoryBreakdown({
   items,
   total,
 }: {
-  items: { name: string; color: string; amount_cents: number }[];
+  items: Dashboard['spending_by_category'];
   total: number;
 }) {
   const t = useTheme();
@@ -23,14 +21,14 @@ export function CategoryBreakdown({
       {/* One bar, full width: each category's share of the month */}
       <View style={{ flexDirection: 'row', height: 22, borderRadius: 7, overflow: 'hidden', backgroundColor: t.track, gap: 2 }}>
         {items.map((i) => (
-          <View key={i.name} accessibilityLabel={`${i.name} ${formatMoney(i.amount_cents)}`} style={{ flex: i.amount_cents, backgroundColor: i.color }} />
+          <View key={i.category_id ?? 0} accessibilityLabel={`${i.name} ${formatMoney(i.amount_cents)}`} style={{ flex: i.amount_cents, backgroundColor: i.color }} />
         ))}
       </View>
       <View style={{ gap: space.md }}>
         {items.map((i) => {
           const pct = Math.round((i.amount_cents / total) * 100);
           return (
-            <View key={i.name} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <View key={i.category_id ?? 0} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
               <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: i.color }} />
               <Text style={{ flex: 1 }} numberOfLines={1}>{i.name}</Text>
               <Text variant="caption" style={{ width: 36, textAlign: 'right' }}>{pct}%</Text>
@@ -47,7 +45,7 @@ export function TrendChart({
   data,
   height = 130,
 }: {
-  data: { month: string; income_cents: number; expense_cents: number }[];
+  data: Dashboard['trend'];
   height?: number;
 }) {
   const t = useTheme();

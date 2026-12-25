@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Children, useState, type ComponentProps, type ReactNode } from 'react';
 import {
@@ -10,7 +10,6 @@ import {
   Text as RNText,
   TextInput,
   View,
-  type RefreshControlProps,
   type StyleProp,
   type TextInputProps,
   type TextStyle,
@@ -19,7 +18,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { monthLabel, shiftMonth } from '@/lib/format';
-import { elevation, font, radius, space, useTheme } from '@/lib/theme';
+import { elevation, font, radius, space, useTheme, useWide } from '@/lib/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 export type Tone = 'neutral' | 'accent' | 'warn' | 'danger';
@@ -43,37 +42,36 @@ export function useTone(tone: Tone): { bg: string; fg: string } {
 
 export function Screen({
   children,
-  refreshControl,
   title,
   action,
-  inset,
   footer,
+  wideWidth = 760,
 }: {
   children: ReactNode;
-  refreshControl?: React.ReactElement<RefreshControlProps>;
   /** Large page title shown at the top of tab screens. */
   title?: string;
   /** Shown on the right of the title, e.g. an IconButton. */
   action?: ReactNode;
-  /** Pad for the status bar on screens that have no native header and no title. */
-  inset?: boolean;
   /** Pinned under the scroll area, e.g. a form's save button. */
   footer?: ReactNode;
+  /** How wide the content may get on a desktop window. */
+  wideWidth?: number;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const wide = useWide();
+  const maxWidth = wide && title ? wideWidth : 640;
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView
-        refreshControl={refreshControl}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: space.lg + 4,
-          paddingTop: title || inset ? insets.top + space.lg : space.lg,
-          paddingBottom: footer ? space.xl : insets.bottom + 110,
+          paddingTop: title ? insets.top + (wide ? space.xl : space.lg) : space.lg,
+          paddingBottom: footer ? space.xl : title && !wide ? 110 : insets.bottom + space.xxl,
           gap: space.xl,
           width: '100%',
-          maxWidth: 640,
+          maxWidth,
           alignSelf: 'center',
         }}>
         {title && (
@@ -86,7 +84,7 @@ export function Screen({
       </ScrollView>
       {footer && (
         <View style={{ borderTopWidth: 1, borderTopColor: t.border, backgroundColor: t.bg }}>
-          <View style={{ padding: space.lg, paddingBottom: insets.bottom + space.lg, gap: space.sm, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+          <View style={{ paddingHorizontal: space.lg + 4, paddingTop: space.lg, paddingBottom: insets.bottom + space.lg, gap: space.sm, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
             {footer}
           </View>
         </View>
@@ -102,6 +100,20 @@ export function FormScreen({ children, footer }: { children: ReactNode; footer?:
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={headerHeight}>
       <Screen footer={footer}>{children}</Screen>
     </KeyboardAvoidingView>
+  );
+}
+
+/** Two columns on a desktop window, one below the other on a phone. */
+export function Columns({ children }: { children: ReactNode }) {
+  const wide = useWide();
+  return (
+    <View style={{ flexDirection: wide ? 'row' : 'column', gap: space.xl, alignItems: wide ? 'flex-start' : undefined }}>
+      {Children.toArray(children).map((column, i) => (
+        <View key={i} style={{ gap: space.xl, ...(wide ? { flex: 1, minWidth: 0 } : null) }}>
+          {column}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -216,7 +228,7 @@ export function Row({
   );
   if (!onPress) return content;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => ({ backgroundColor: pressed ? t.track : 'transparent' })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? (typeof subtitle === 'string' ? `${title}, ${subtitle}` : title)} onPress={onPress} style={({ pressed }) => ({ backgroundColor: pressed ? t.track : 'transparent' })}>
       {content}
     </Pressable>
   );
@@ -331,6 +343,8 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      // Without this, a screen reader also reads the icon's symbol
+      accessibilityLabel={title}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       onPress={onPress}
       disabled={disabled || loading}
@@ -351,8 +365,8 @@ export function Button({
   );
 }
 
-/** Round icon-only button. `label` is read by screen readers. */
-export function IconButton({ icon, label, onPress, tone = 'neutral' }: { icon: IconName; label: string; onPress: () => void; tone?: Tone }) {
+/** Round icon-only button. `label` is read by screen readers. `plain` drops the circle, for use inside another control. */
+export function IconButton({ icon, label, onPress, tone = 'neutral', plain }: { icon: IconName; label: string; onPress: () => void; tone?: Tone; plain?: boolean }) {
   const t = useTheme();
   const c = useTone(tone);
   return (
@@ -362,13 +376,13 @@ export function IconButton({ icon, label, onPress, tone = 'neutral' }: { icon: I
       hitSlop={8}
       onPress={onPress}
       style={({ pressed }) => ({
-        width: 40,
-        height: 40,
+        width: plain ? 24 : 40,
+        height: plain ? 24 : 40,
         borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: tone === 'neutral' ? t.card : c.bg,
-        borderWidth: tone === 'neutral' ? 1 : 0,
+        backgroundColor: plain ? 'transparent' : tone === 'neutral' ? t.card : c.bg,
+        borderWidth: tone === 'neutral' && !plain ? 1 : 0,
         borderColor: t.border,
         opacity: pressed ? 0.6 : 1,
       })}>
@@ -389,7 +403,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
   );
 }
 
-export function Input({ invalid, trailing, style, onFocus, onBlur, editable, ...props }: TextInputProps & { invalid?: boolean; trailing?: ReactNode }) {
+export function Input({ invalid, leading, trailing, style, onFocus, onBlur, editable, ...props }: TextInputProps & { invalid?: boolean; leading?: ReactNode; trailing?: ReactNode }) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
   const locked = editable === false;
@@ -404,7 +418,9 @@ export function Input({ invalid, trailing, style, onFocus, onBlur, editable, ...
         borderColor: invalid ? t.expense : focused ? t.accent : t.border,
         // Keep the box the same size when the border gets thicker
         paddingHorizontal: space.md - (focused || invalid ? 1 : 0),
+        gap: space.sm,
       }}>
+      {leading}
       <TextInput
         placeholderTextColor={t.muted}
         editable={editable}
@@ -420,7 +436,7 @@ export function Input({ invalid, trailing, style, onFocus, onBlur, editable, ...
         style={[
           { flex: 1, minWidth: 0, paddingVertical: focused || invalid ? 12 : 13, fontFamily: font.body, fontSize: 16, color: locked ? t.muted : t.text },
           // Removes the browser's own focus outline on web: the border above shows focus instead
-          { outlineWidth: 0 } as TextStyle,
+          { outlineStyle: 'none' } as unknown as TextStyle,
           style,
         ]}
       />
@@ -489,6 +505,7 @@ export function ChipPicker<T extends string | number>({
           <Pressable
             key={String(o.value)}
             accessibilityRole="button"
+            accessibilityLabel={o.label}
             accessibilityState={{ selected: active, disabled }}
             disabled={disabled}
             onPress={() => onChange(o.value)}
@@ -522,20 +539,21 @@ export function ProgressBar({ value, max, color }: { value: number; max: number;
   );
 }
 
-export function MonthSwitcher({ month, onChange, trailing }: { month: string; onChange: (m: string) => void; trailing?: ReactNode }) {
+export function MonthSwitcher({ month, onChange }: { month: string; onChange: (m: string) => void }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
       <IconButton icon="chevron-back" label="Previous month" onPress={() => onChange(shiftMonth(month, -1))} />
       <Text variant="heading" style={{ flex: 1, textAlign: 'center' }}>{monthLabel(month)}</Text>
       <IconButton icon="chevron-forward" label="Next month" onPress={() => onChange(shiftMonth(month, 1))} />
-      {trailing}
     </View>
   );
 }
 
+/** Floating "add" button for phones. On a desktop window the screen's header has a normal button instead. */
 export function Fab({ onPress, icon = 'add', label = 'Add' }: { onPress: () => void; icon?: IconName; label?: string }) {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
+  const wide = useWide();
+  if (wide) return null;
   return (
     <Pressable
       onPress={onPress}
@@ -544,7 +562,7 @@ export function Fab({ onPress, icon = 'add', label = 'Add' }: { onPress: () => v
       style={({ pressed }) => ({
         position: 'absolute',
         right: space.xl,
-        bottom: insets.bottom + space.xl,
+        bottom: space.xl,
         width: 60,
         height: 60,
         borderRadius: radius.fab,

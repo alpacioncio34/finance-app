@@ -4,10 +4,10 @@ import { useQuery } from '@/lib/useQuery';
 
 /** Accounts + categories as id-indexed maps, for rendering rows and pickers. */
 export function useLookups() {
-  const q = useQuery(() => Promise.all([db.accounts(), db.categories()]));
-  const [accounts = [], categories = []] = q.data ?? [];
+  const { data, loading } = useQuery(() => Promise.all([db.accounts(), db.categories()]));
+  const [accounts = [], categories = []] = data ?? [];
   return {
-    ...q,
+    loading,
     accounts,
     categories,
     accountById: new Map<number, Account>(accounts.map((a) => [a.id, a])),

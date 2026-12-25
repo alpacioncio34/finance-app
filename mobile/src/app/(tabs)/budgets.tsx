@@ -1,22 +1,23 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Button, Card, Empty, ErrorBanner, Fab, IconTile, MonthSwitcher, Panel, PanelBar, ProgressBar, Screen, Text } from '@/components/ui';
 import { db } from '@/lib/db';
 import { currentMonth, formatMoney, monthLabel, shiftMonth } from '@/lib/format';
-import { space, useTheme } from '@/lib/theme';
+import { budgetTotals } from '@/lib/money';
+import { space, useTheme, useWide } from '@/lib/theme';
 import { useQuery } from '@/lib/useQuery';
 
 export default function Budgets() {
   const t = useTheme();
+  const wide = useWide();
   const [month, setMonth] = useState(currentMonth());
-  const { data, error, loading, refetch } = useQuery(() => db.budgets(month), [month]);
+  const { data, error, refetch } = useQuery(() => db.budgets(month), [month]);
   const [copying, setCopying] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
 
-  const totalLimit = data?.reduce((s, b) => s + b.limit_cents, 0) ?? 0;
-  const totalSpent = data?.reduce((s, b) => s + b.spent_cents, 0) ?? 0;
+  const { limit: totalLimit, spent: totalSpent } = budgetTotals(data ?? []);
   const prev = shiftMonth(month, -1);
 
   async function copyFromPrevious() {
@@ -25,7 +26,6 @@ export default function Budgets() {
     try {
       const copied = await db.copyBudgets(prev, month);
       if (copied.length === 0) setCopyError(`There are no budgets in ${monthLabel(prev)} to copy.`);
-      await refetch();
     } catch (e) {
       setCopyError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -35,7 +35,12 @@ export default function Budgets() {
 
   return (
     <>
-      <Screen title="Budgets" refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={refetch} />}>
+      <Screen
+        title="Budgets"
+        action={
+          wide &&
+          !!data?.length && <Button title="Set a budget" size="small" icon="add" onPress={() => router.push({ pathname: '/budget-form', params: { month } })} />
+        }>
         {error && <ErrorBanner message={error} onRetry={refetch} />}
 
         {data && data.length > 0 && (
@@ -76,11 +81,11 @@ export default function Budgets() {
                 key={b.id}
                 accessibilityRole="button"
                 accessibilityLabel={`${b.category_name}, ${Math.round(pct * 100)} percent used`}
-                onPress={() => router.push({ pathname: '/budget-form', params: { month, category_id: b.category_id, id: b.id, limit: b.limit_cents } })}
+                onPress={() => router.push({ pathname: '/budget-form', params: { month, category_id: b.category_id } })}
                 style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
                 <Card style={{ gap: space.md }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-                    <IconTile color={b.category_color} label={b.category_name} size={38} />
+                    <IconTile color={b.category_color} icon={b.category_icon} size={38} />
                     <Text variant="heading" style={{ flex: 1 }} numberOfLines={1}>{b.category_name}</Text>
                     <Text variant="amount" color={pct > 1 ? t.expense : t.text}>
                       {pct > 1 ? `${formatMoney(b.spent_cents - b.limit_cents)} over` : `${formatMoney(b.limit_cents - b.spent_cents)} left`}

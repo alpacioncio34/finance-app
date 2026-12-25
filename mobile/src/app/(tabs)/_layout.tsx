@@ -1,9 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { IconName } from '@/components/ui';
-import { font, useTheme } from '@/lib/theme';
+import { font, useTheme, useWide } from '@/lib/theme';
 
 const tabs: { name: string; title: string; icon: IconName }[] = [
   { name: 'index', title: 'Overview', icon: 'pie-chart' },
@@ -14,6 +14,7 @@ const tabs: { name: string; title: string; icon: IconName }[] = [
 
 export default function TabsLayout() {
   const t = useTheme();
+  const wide = useWide();
   const insets = useSafeAreaInsets();
   return (
     <Tabs
@@ -21,8 +22,14 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: t.accent,
         tabBarInactiveTintColor: t.muted,
-        tabBarStyle: { backgroundColor: t.card, borderTopColor: t.border, height: 68 + insets.bottom, paddingTop: 6 },
-        tabBarLabelStyle: { fontFamily: font.medium, fontSize: 11 },
+        // A sidebar on desktop windows, the usual bar at the bottom on phones
+        tabBarPosition: wide ? 'left' : 'bottom',
+        tabBarLabelPosition: wide ? 'beside-icon' : 'below-icon',
+        tabBarActiveBackgroundColor: wide ? t.accentSoft : undefined,
+        tabBarStyle: wide
+          ? { backgroundColor: t.card, borderRightColor: t.border, width: 216, minWidth: 216, paddingTop: 20, paddingHorizontal: 4 }
+          : { backgroundColor: t.card, borderTopColor: t.border, height: 68 + insets.bottom, paddingTop: 6 },
+        tabBarLabelStyle: { fontFamily: font.medium, fontSize: wide ? 15 : 11 },
       }}>
       {tabs.map((tab) => (
         <Tabs.Screen
